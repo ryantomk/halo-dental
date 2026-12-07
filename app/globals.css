@@ -3,9 +3,14 @@
 @tailwind utilities;
 
 :root {
-  --font-display: "Playfair Display", serif;
-  --font-sans: "Inter", sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-malayalam: "Noto Sans Malayalam", sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 /* Malayalam text must never fall back to a missing-glyph font — applies
@@ -17,6 +22,7 @@
 body {
   background-color: theme("colors.brand.linen");
   color: theme("colors.brand.charcoal");
+  overflow-x: clip;
 }
 
 /* Remove default mobile tap highlight flash */
@@ -41,5 +47,235 @@ body {
     -webkit-touch-callout: default;
     -webkit-user-select: text;
     user-select: text;
+  }
+}
+
+/* ============================================================================
+   HALO DENTAL — ENHANCED ANIMATIONS & MICRO-INTERACTIONS (Brand Palette Only)
+   ============================================================================ */
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) scale(1.03);
+  }
+}
+
+@keyframes floatReverse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(10px, 12px, 0) scale(0.97);
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes goldPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes haloDraw {
+  from {
+    stroke-dashoffset: 520;
+    opacity: 0.2;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes routeFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes gradientShift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 9s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: floatReverse 11s ease-in-out infinite;
+}
+
+.animate-gold-pulse {
+  animation: goldPulse 4s ease-in-out infinite;
+}
+
+.animate-halo-draw {
+  stroke-dasharray: 520;
+  animation: haloDraw 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-route-enter {
+  animation: routeFadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-toast-in {
+  animation: toastSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Brand gradient text using existing gold & ivory palette */
+.text-brand-shimmer {
+  background: linear-gradient(110deg, #c9a96e 0%, #eae6e0 45%, #c9a96e 70%, #c9a96e 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradientShift 6s ease infinite;
+}
+
+/* Subtle CTA shimmer sweep on hover */
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.28),
+    transparent
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.btn-shimmer:hover::after,
+.btn-shimmer:focus-visible::after {
+  animation: shimmerSweep 0.85s ease forwards;
+}
+
+/* Animated brand-gold link underline */
+.link-underline-gold {
+  position: relative;
+}
+
+.link-underline-gold::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 1.5px;
+  background-color: #c9a96e;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.link-underline-gold:hover::after,
+.link-underline-gold:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+/* Subtle SVG noise overlay for ambient depth on hero/CTA midnight bands */
+.bg-noise-subtle {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+}
+
+/* Respect user motion preferences globally */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print Stylesheet — clean clinical printouts without floating UI or nav clutter */
+@media print {
+  header,
+  footer,
+  aside,
+  nav[aria-label="Breadcrumb"],
+  .no-print,
+  [data-print-hide="true"] {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #1a252f !important;
+    font-size: 11pt;
+  }
+
+  main {
+    padding: 0 !important;
+  }
+
+  section {
+    background: #ffffff !important;
+    color: #1a252f !important;
+    padding-top: 1rem !important;
+    padding-bottom: 1rem !important;
+    break-inside: avoid;
+  }
+
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.8em;
+    color: #555;
   }
 }

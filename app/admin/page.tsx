@@ -2,6 +2,7 @@ import { requireAdminSession } from "@/lib/admin/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import DashboardClient from "@/components/admin/DashboardClient";
 import type { AppointmentRecord } from "@/components/admin/BookingDetailModal";
+import { getTodayIST } from "@/lib/utils/date";
 
 export const metadata = {
   title: "Dashboard Overview | Halo Dental Staff Portal",
@@ -14,7 +15,7 @@ export default async function AdminDashboardPage() {
   const adminClient = createAdminClient();
 
   // Clinic date in Indian Standard Time (Asia/Kolkata)
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const today = getTodayIST();
 
   // 1. Fetch All Active Appointments for Global & Today Status Metrics
   const { data: allAppointments } = await adminClient

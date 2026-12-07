@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { defaultLocale } from "@/lib/i18n";
 import { constructMetadata, generateBreadcrumbJsonLd } from "@/lib/seo";
+import HeroAmbient from "@/components/marketing/HeroAmbient";
+import Reveal from "@/components/ui/Reveal";
 
 export async function generateMetadata({
   params,
@@ -59,8 +61,9 @@ export default function AboutPage({
   return (
     <div className="bg-brand-linen min-h-screen">
       {/* 1. Header / Breadcrumb & Hero */}
-      <section className="bg-brand-midnight text-white py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden bg-brand-midnight py-16 text-white sm:py-20">
+        <HeroAmbient />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <nav aria-label="Breadcrumb">
             <ol className="flex items-center gap-2 text-sm text-white/60">
               <li>
@@ -69,28 +72,28 @@ export default function AboutPage({
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
-              <li aria-current="page" className="text-white font-medium">
+              <li aria-current="page" className="font-medium text-white">
                 {isMl ? "ഞങ്ങളെക്കുറിച്ച്" : "About"}
               </li>
             </ol>
           </nav>
 
-          <div className="mt-8 max-w-3xl">
+          <Reveal variant="fade-up" className="mt-8 max-w-3xl">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-gold/30 bg-brand-gold/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-brand-gold">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               {isMl ? "ഡോക്ടർ നയിക്കുന്ന ക്ലിനിക്ക്" : "Doctor-Led Clinical Excellence"}
             </span>
-            <h1 className="mt-4 font-display text-3xl font-medium tracking-tight sm:text-5xl text-white">
+            <h1 className="mt-4 font-display text-3xl font-medium tracking-tight text-white sm:text-5xl">
               {isMl
                 ? "ഹാലോ ഡെന്റൽ കോസ്മെറ്റിക് & ഓർത്തോഡോണ്ടിക് സെന്റർ"
                 : "Halo Dental Cosmetic & Orthodontic Centre"}
             </h1>
-            <p className="mt-5 text-base sm:text-lg leading-relaxed text-white/80">
+            <p className="mt-5 text-base leading-relaxed text-white/80 sm:text-lg">
               {isMl
                 ? "അങ്ങാടിപ്പുറം, മലപ്പുറത്ത് രോഗീസൗഹൃദ അന്തരീക്ഷത്തിൽ അത്യാധുനിക ദന്തചികിത്സ ഉറപ്പാക്കുന്നു. ഡോ. ഹസീബിന്റെ നേതൃത്വത്തിൽ സ്മൈൽ മേക്കോവറുകൾ, ക്ലിയർ അലൈനറുകൾ, ഇംപ്ലാന്റുകൾ എന്നിവയിൽ സ്പെഷ്യലൈസ് ചെയ്ത പരിചരണം."
                 : "A modern, patient-first dental clinic located in Angadipuram, Malappuram. Led by Chief Dental Surgeon Dr. Haseeb, our practice combines clinical precision, gentle treatment, and honest consultations."}
             </p>
-          </div>
+          </Reveal>
         </div>
       </section>
 

@@ -4,9 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Menu, X } from "lucide-react";
+import { Menu, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { defaultLocale, locales, localeNames, type Locale } from "@/lib/i18n";
+import MobileNav from "./MobileNav";
+import SiteSearchModal from "./SiteSearchModal";
+import MagneticButton from "@/components/ui/MagneticButton";
 
 const NAV_LINKS = [
   { key: "home", path: "/" },
@@ -41,7 +44,7 @@ function LanguageToggle({
       {locales.map((loc) => {
         const isCurrent = loc === currentLocale;
         const targetPrefix = loc === defaultLocale ? "" : `/${loc}`;
-        const targetHref = localelessPath === "/" ? (targetPrefix || "/") : `${targetPrefix}${localelessPath}`;
+        const targetHref = localelessPath === "/" ? targetPrefix || "/" : `${targetPrefix}${localelessPath}`;
 
         return (
           <Link
@@ -54,7 +57,7 @@ function LanguageToggle({
             className={cn(
               "rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
               linkClasses,
-              isCurrent ? "bg-brand-gold text-brand-charcoal font-semibold" : "text-white/70 hover:text-white"
+              isCurrent ? "bg-brand-gold font-semibold text-brand-charcoal" : "text-white/70 hover:text-white"
             )}
           >
             {loc === "en" ? "EN" : localeNames[loc]}
@@ -71,6 +74,7 @@ export default function Header() {
   const tHeader = useTranslations("header");
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
   // Derive current locale from pathname (English = defaultLocale "", Malayalam = "/ml")
@@ -90,152 +94,173 @@ export default function Header() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Close the mobile menu on navigation
+  // Close menus on route navigation
   useEffect(() => {
     setIsOpen(false);
+    setIsSearchOpen(false);
   }, [pathname]);
 
-  // Lock background scroll while the mobile menu is open
+  // Global Cmd+K / Ctrl+K shortcut for smart site search
   useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
-
-  // Escape key closes the mobile menu
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsOpen(false);
+        setIsSearchOpen((prev) => !prev);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen]);
+  }, []);
+
+  const navItems = NAV_LINKS.map((link) => ({
+    key: link.key,
+    path: link.path,
+    label: t(link.key),
+  }));
 
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-50 w-full border-b transition-[box-shadow,border-color] duration-300",
-        isScrolled
-          ? "border-white/10 bg-brand-midnight shadow-lg shadow-black/20"
-          : "border-transparent bg-brand-midnight"
-      )}
-    >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
-        {/* Brand logo & title */}
-        <Link href={href("/")} className={cn("flex items-center gap-2.5 rounded-md", linkClasses)}>
-          <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" className="h-7 w-7 flex-shrink-0">
-            <circle
-              cx="16"
-              cy="16"
-              r="12"
-              fill="none"
-              stroke="#C9A96E"
-              strokeWidth="2"
-              strokeDasharray="62 14"
-              strokeLinecap="round"
-              transform="rotate(-90 16 16)"
-            />
-          </svg>
-          <span className="font-display text-xl leading-none tracking-tight sm:text-2xl">
-            <span className="text-brand-gold font-bold">Halo</span> <span className="text-white">Dental</span>
-          </span>
-        </Link>
-
-        {/* Desktop Primary Navigation */}
-        <nav aria-label="Primary" className="hidden lg:flex">
-          <ul className="flex items-center gap-6 xl:gap-7">
-            {NAV_LINKS.map((link) => (
-              <li key={link.path}>
-                <Link
-                  href={href(link.path)}
-                  aria-current={isActive(link.path) ? "page" : undefined}
-                  className={cn(
-                    "relative py-1 text-[14px] xl:text-[15px] font-medium text-white/85 transition-colors hover:text-brand-gold",
-                    linkClasses,
-                    isActive(link.path) &&
-                      "text-white after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:bg-brand-gold"
-                  )}
-                >
-                  {t(link.key)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        {/* Right CTA & Controls */}
-        <div className="flex items-center gap-3">
-          <LanguageToggle currentLocale={locale} localelessPath={localelessPath} className="hidden sm:inline-flex" />
-
-          {/* Primary booking button points directly to /booking */}
+    <>
+      <header
+        data-print-hide="true"
+        className={cn(
+          "sticky top-0 z-50 w-full border-b transition-[box-shadow,border-color,background-color] duration-300",
+          isScrolled
+            ? "border-white/10 bg-brand-midnight/95 shadow-lg shadow-black/20 backdrop-blur-md"
+            : "border-transparent bg-brand-midnight"
+        )}
+      >
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          {/* Brand logo & title */}
           <Link
-            href={href("/booking")}
-            className={cn(
-              "hidden rounded-md bg-brand-gold px-4 py-2 text-sm xl:px-5 xl:py-2.5 xl:text-[15px] font-semibold text-brand-charcoal transition-all hover:bg-brand-gold/90 hover:shadow-md sm:inline-flex",
-              linkClasses
-            )}
+            href={href("/")}
+            className={cn("group flex items-center gap-2.5 rounded-md py-1", linkClasses)}
           >
-            {tCta("book")}
+            <svg
+              viewBox="0 0 32 32"
+              aria-hidden="true"
+              focusable="false"
+              className="h-7 w-7 flex-shrink-0 transition-transform duration-500 group-hover:rotate-45"
+            >
+              <circle
+                cx="16"
+                cy="16"
+                r="12"
+                fill="none"
+                stroke="#C9A96E"
+                strokeWidth="2"
+                strokeDasharray="62 14"
+                strokeLinecap="round"
+                transform="rotate(-90 16 16)"
+              />
+            </svg>
+            <span className="font-display text-xl leading-none tracking-tight sm:text-2xl whitespace-nowrap">
+              <span className="font-bold text-brand-gold">Halo</span>{" "}
+              <span className="text-white">Dental</span>
+            </span>
           </Link>
 
-          {/* Mobile hamburger menu button */}
-          <button
-            type="button"
-            onClick={() => setIsOpen((open) => !open)}
-            aria-expanded={isOpen}
-            aria-controls="mobile-menu"
-            aria-label={isOpen ? tHeader("closeMenu") : tHeader("openMenu")}
-            className={cn("inline-flex items-center justify-center rounded-md p-2 text-white hover:bg-white/10 lg:hidden", linkClasses)}
-          >
-            {isOpen ? <X className="h-6 w-6 text-brand-gold" /> : <Menu className="h-6 w-6" />}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile navigation drawer */}
-      {isOpen && (
-        <div
-          id="mobile-menu"
-          className="absolute inset-x-0 top-full border-b border-white/10 bg-brand-midnight/98 px-4 pb-6 pt-3 shadow-2xl backdrop-blur-md lg:hidden"
-        >
-          <nav aria-label="Mobile Primary">
-            <ul className="flex flex-col gap-1">
-              {NAV_LINKS.map((link) => (
-                <li key={link.path}>
-                  <Link
-                    href={href(link.path)}
-                    aria-current={isActive(link.path) ? "page" : undefined}
-                    className={cn(
-                      "block rounded-md px-3 py-2.5 text-base font-medium text-white/85 transition-colors hover:bg-white/5 hover:text-brand-gold",
-                      linkClasses,
-                      isActive(link.path) && "bg-white/5 text-brand-gold font-semibold"
-                    )}
-                  >
-                    {t(link.key)}
-                  </Link>
-                </li>
-              ))}
+          {/* Desktop Primary Navigation */}
+          <nav aria-label="Primary" className="hidden lg:flex">
+            <ul className="flex items-center gap-5 xl:gap-7">
+              {NAV_LINKS.map((link) => {
+                const active = isActive(link.path);
+                return (
+                  <li key={link.path}>
+                    <Link
+                      href={href(link.path)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "link-underline-gold relative py-1.5 text-[14px] xl:text-[15px] font-medium text-white/85 transition-colors hover:text-brand-gold",
+                        linkClasses,
+                        active && "text-white after:!scale-x-100"
+                      )}
+                    >
+                      {t(link.key)}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </nav>
 
-          <div className="mt-4 flex justify-between items-center border-t border-white/10 pt-4">
-            <span className="text-xs uppercase tracking-wider text-white/50">{tHeader("language")}</span>
-            <LanguageToggle currentLocale={locale} localelessPath={localelessPath} />
-          </div>
+          {/* Right CTA & Controls */}
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            {/* Search button */}
+            <button
+              type="button"
+              onClick={() => setIsSearchOpen(true)}
+              aria-label={locale === "ml" ? "സൈറ്റിൽ തിരയുക" : "Search treatments and pages"}
+              title={locale === "ml" ? "തിരയുക (Ctrl+K)" : "Search (Ctrl+K)"}
+              className={cn(
+                "inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/15 bg-white/5 text-white/80 transition-colors hover:border-brand-gold/60 hover:bg-white/10 hover:text-brand-gold active:scale-95",
+                linkClasses
+              )}
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </button>
 
-          <Link
-            href={href("/booking")}
-            className={cn(
-              "mt-4 block rounded-md bg-brand-gold px-5 py-3 text-center text-base font-semibold text-brand-charcoal transition-all hover:bg-brand-gold/90",
-              linkClasses
-            )}
-          >
-            {tCta("book")}
-          </Link>
+            <LanguageToggle
+              currentLocale={locale}
+              localelessPath={localelessPath}
+              className="hidden sm:inline-flex"
+            />
+
+            {/* Primary booking button points directly to /booking */}
+            <MagneticButton className="hidden sm:inline-block">
+              <Link
+                href={href("/booking")}
+                className={cn(
+                  "btn-shimmer inline-flex items-center rounded-md bg-brand-gold px-4 py-2 text-sm xl:px-5 xl:py-2.5 xl:text-[15px] font-semibold text-brand-charcoal transition-all hover:bg-brand-gold/90 hover:shadow-md active:scale-[0.98]",
+                  linkClasses
+                )}
+              >
+                {tCta("book")}
+              </Link>
+            </MagneticButton>
+
+            {/* Mobile hamburger menu button */}
+            <button
+              type="button"
+              onClick={() => setIsOpen((open) => !open)}
+              aria-expanded={isOpen}
+              aria-controls="mobile-menu"
+              aria-label={isOpen ? tHeader("closeMenu") : tHeader("openMenu")}
+              className={cn(
+                "inline-flex h-10 w-10 items-center justify-center rounded-md text-white transition-colors hover:bg-white/10 active:scale-95 lg:hidden",
+                linkClasses
+              )}
+            >
+              {isOpen ? (
+                <X className="h-6 w-6 text-brand-gold" aria-hidden="true" />
+              ) : (
+                <Menu className="h-6 w-6" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
-      )}
-    </header>
+
+        {/* Animated Mobile Drawer */}
+        <MobileNav
+          isOpen={isOpen}
+          onClose={() => setIsOpen(false)}
+          onOpenSearch={() => setIsSearchOpen(true)}
+          links={navItems}
+          locale={locale}
+          localelessPath={localelessPath}
+          isActive={isActive}
+          href={href}
+          languageLabel={tHeader("language")}
+          switchLanguageLabel={(name) => tHeader("switchLanguage", { name })}
+          bookLabel={tCta("book")}
+        />
+      </header>
+
+      <SiteSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        locale={locale}
+      />
+    </>
   );
 }

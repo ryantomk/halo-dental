@@ -23,6 +23,15 @@
  * Never bypass checkSlotAvailable or remove Zod validation.
  */
 
+import { revalidatePath } from "next/cache";
+
+function safeRevalidatePath(path: string) {
+  try {
+    revalidatePath(path);
+  } catch {
+    // Graceful fallback when invoked outside Next.js request context (e.g. testing)
+  }
+}
 import { bookingSchema, type BookingInput, type BookingResult } from "@/lib/validations/bookingSchema";
 import { checkSlotAvailable, getDailySlotAvailability, type TimeSlot } from "@/lib/booking/availability";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -87,7 +96,8 @@ export async function getActiveServices(locale: string = "en"): Promise<{
  */
 export async function getAvailableSlots(
   date: string,
-  doctorId?: string | null
+  doctorId?: string | null,
+  excludeAppointmentId?: string | null
 ): Promise<{
   success: boolean;
   slots: TimeSlot[];
@@ -104,7 +114,7 @@ export async function getAvailableSlots(
   }
 
   try {
-    const slots = await getDailySlotAvailability(date, doctorId);
+    const slots = await getDailySlotAvailability(date, doctorId, excludeAppointmentId);
     const isClosed = slots.length > 0 && slots.every((s) => !s.available && s.reason?.toLowerCase().includes("sunday"));
     return {
       success: true,
@@ -293,7 +303,7 @@ export async function createBooking(rawInput: BookingInput): Promise<BookingResu
     const clinicId = clinicRow?.id || null;
 
     // 5. Insert appointment with 'pending' status
-    const { error: appointmentError } = await supabase
+    const { data: newBooking, error: appointmentError } = await supabase
       .from("appointments")
       .insert({
         reference_code: referenceCode,
@@ -306,15 +316,41 @@ export async function createBooking(rawInput: BookingInput): Promise<BookingResu
         status: "pending",
         patient_notes: note || null,
         source: "website",
-      });
+      })
+      .select("id, created_at")
+      .single();
 
-    if (appointmentError) {
-      console.error("[booking] Error creating appointment:", appointmentError.message);
+    if (appointmentError || !newBooking) {
+      console.error("[booking] Error creating appointment:", appointmentError?.message);
+      if (
+        appointmentError?.code === "23505" ||
+        appointmentError?.code === "23P01" ||
+        appointmentError?.message?.toLowerCase().includes("capacity") ||
+        appointmentError?.message?.toLowerCase().includes("reserved")
+      ) {
+        return {
+          success: false,
+          error: "This appointment slot was just reserved by another patient. Please choose another time.",
+        };
+      }
+      if (appointmentError?.code === "23514" || appointmentError?.message?.toLowerCase().includes("sunday")) {
+        return {
+          success: false,
+          error: "Halo Dental is closed on Sundays. Please select a date from Monday to Saturday.",
+        };
+      }
       return {
         success: false,
         error: "Unable to complete booking. Please try again or call the clinic.",
       };
     }
+    // Revalidate affected routes safely so admin and public slot caches update immediately
+    safeRevalidatePath("/admin");
+    safeRevalidatePath("/admin/bookings");
+    safeRevalidatePath("/admin/calendar");
+    safeRevalidatePath("/admin/availability");
+    safeRevalidatePath("/booking");
+    safeRevalidatePath("/ml/booking");
 
     return {
       success: true,

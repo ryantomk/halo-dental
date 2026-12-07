@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Calendar, Clock, MessageCircle, Phone, Share2, S
 import { createClient } from "@supabase/supabase-js";
 import { defaultLocale } from "@/lib/i18n";
 import { constructMetadata, generateArticleJsonLd, generateBreadcrumbJsonLd } from "@/lib/seo";
+import BlogArticleActions from "@/components/marketing/BlogArticleActions";
 
 interface BlogPostDetail {
   id: string;
@@ -126,6 +127,15 @@ export default async function BlogPostPage({
         year: "numeric",
       })
     : "";
+  const updatedFormatted = post.updated_at
+    ? new Date(post.updated_at).toLocaleDateString(locale === "ml" ? "ml-IN" : "en-IN", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "";
+  const wordCount = content.trim().split(/\s+/).filter(Boolean).length;
+  const readingMinutes = Math.max(1, Math.ceil(wordCount / 200));
 
   const breadcrumbs = [
     { name: isMl ? "ഹോം" : "Home", url: prefix || "/" },
@@ -171,16 +181,27 @@ export default async function BlogPostPage({
 
         {/* Article Container */}
         <article className="overflow-hidden rounded-2xl border border-brand-charcoal/10 bg-white p-6 shadow-sm sm:p-10">
-          <div className="flex flex-wrap items-center gap-3 text-xs text-brand-charcoal/60">
-            <span className="rounded-full bg-brand-linen px-3 py-1 font-semibold uppercase tracking-wider text-brand-gold">
-              {post.category || (isMl ? "ദന്താരോഗ്യം" : "Dental Health")}
-            </span>
-            {dateFormatted && (
-              <span className="flex items-center gap-1 font-medium">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                {dateFormatted}
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-brand-charcoal/60">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="rounded-full bg-brand-linen px-3 py-1 font-semibold uppercase tracking-wider text-brand-gold">
+                {post.category || (isMl ? "ദന്താരോഗ്യം" : "Dental Health")}
               </span>
-            )}
+              {dateFormatted && (
+                <span className="flex items-center gap-1 font-medium">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  {dateFormatted}
+                </span>
+              )}
+              <span className="font-medium">
+                {readingMinutes} {isMl ? "മിനിറ്റ് വായന" : "min read"}
+              </span>
+              {updatedFormatted && (
+                <span className="text-brand-charcoal/50">
+                  {isMl ? `പുതുക്കിയത്: ${updatedFormatted}` : `Updated ${updatedFormatted}`}
+                </span>
+              )}
+            </div>
+            <BlogArticleActions title={title} locale={locale} />
           </div>
 
           <h1 className="mt-4 font-display text-3xl font-medium tracking-tight text-brand-charcoal sm:text-4xl lg:text-5xl">

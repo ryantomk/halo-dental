@@ -6,6 +6,7 @@ import { createAdminAppointmentAction, createPatientAction } from "@/app/actions
 import { getAvailableSlots, type ServiceOption } from "@/app/actions/booking";
 import { type TimeSlot } from "@/lib/booking/availability";
 import { Calendar, Clock, User, Phone, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { getTodayIST } from "@/lib/utils/date";
 
 interface PatientOption {
   id: string;
@@ -57,8 +58,8 @@ export default function ManualBookingModal({
   const [selectedServiceId, setSelectedServiceId] = useState(services[0]?.id || "");
   const [selectedDoctorId, setSelectedDoctorId] = useState(doctors[0]?.id || "");
 
-  // Default to tomorrow or today if not Sunday
-  const today = new Date().toISOString().split("T")[0];
+  // Default to today in IST
+  const today = getTodayIST();
   const [selectedDate, setSelectedDate] = useState(today);
   const [selectedTime, setSelectedTime] = useState("");
   const [source, setSource] = useState<"phone" | "walk_in" | "whatsapp" | "website">("phone");

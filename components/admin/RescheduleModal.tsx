@@ -8,6 +8,7 @@ import { getAvailableSlots } from "@/app/actions/booking";
 import { type TimeSlot } from "@/lib/booking/availability";
 import type { AppointmentRecord } from "./BookingDetailModal";
 import { Calendar, Clock, AlertCircle, Loader2 } from "lucide-react";
+import { getTodayIST } from "@/lib/utils/date";
 
 interface RescheduleModalProps {
   isOpen: boolean;
@@ -22,7 +23,7 @@ export default function RescheduleModal({
   appointment,
   onSuccess,
 }: RescheduleModalProps) {
-  const today = new Date().toISOString().split("T")[0];
+  const today = getTodayIST();
   const [selectedDate, setSelectedDate] = useState(
     appointment?.appointment_date || today
   );
@@ -52,7 +53,11 @@ export default function RescheduleModal({
     setErrorMessage("");
     setSelectedTime("");
 
-    getAvailableSlots(selectedDate, appointment?.doctor?.id || null)
+    getAvailableSlots(
+      selectedDate,
+      appointment?.doctor?.id || null,
+      appointment?.id || null
+    )
       .then((res) => {
         if (!isMounted) return;
         setLoadingSlots(false);
@@ -97,7 +102,11 @@ export default function RescheduleModal({
             "This time slot is no longer available. Please choose another time."
         );
         // Refresh slots
-        const refreshed = await getAvailableSlots(selectedDate, appointment.doctor?.id || null);
+        const refreshed = await getAvailableSlots(
+          selectedDate,
+          appointment.doctor?.id || null,
+          appointment.id || null
+        );
         if (refreshed.success) setSlots(refreshed.slots);
         setSubmitting(false);
         return;

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Modal from "@/components/ui/Modal";
 import { createAvailabilityBlockAction } from "@/app/actions/admin";
 import { AlertCircle, Loader2 } from "lucide-react";
+import { getTodayIST } from "@/lib/utils/date";
 
 interface DoctorOption {
   id: string;
@@ -25,7 +26,7 @@ export default function AvailabilityBlockModal({
   initialDate,
   onSuccess,
 }: AvailabilityBlockModalProps) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodayIST();
   const [blockDate, setBlockDate] = useState<string>(initialDate || today);
   const [startTime, setStartTime] = useState("14:00");
   const [endTime, setEndTime] = useState("16:00");

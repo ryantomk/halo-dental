@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { ServiceOption } from "@/app/actions/booking";
 import type { AvailabilityBlock } from "@/lib/booking/availability";
+import { getTodayIST, getOffsetDateIST } from "@/lib/utils/date";
 
 interface CalendarClientProps {
   initialDate: string;
@@ -53,25 +54,21 @@ export default function CalendarClient({
 
   // Helper to adjust day
   function changeDate(days: number) {
-    const d = new Date(currentDate);
-    d.setDate(d.getDate() + days);
-    setCurrentDate(d.toISOString().slice(0, 10));
+    setCurrentDate(getOffsetDateIST(days, currentDate));
   }
 
   // Week days calculation for week view
   function getWeekDays(centerDateStr: string): string[] {
-    const d = new Date(centerDateStr);
-    const dayOfWeek = d.getDay(); // 0 is Sun
-    const startOfWeek = new Date(d);
-    // Move to Monday
-    const diff = d.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
-    startOfWeek.setDate(diff);
-
+    const parts = centerDateStr.split("-").map(Number);
+    const y = parts[0] ?? 1970;
+    const m = parts[1] ?? 1;
+    const d = parts[2] ?? 1;
+    const dateObj = new Date(Date.UTC(y, m - 1, d));
+    const dayOfWeek = dateObj.getUTCDay(); // 0 is Sun
+    const diff = (dayOfWeek === 0 ? -6 : 1) - dayOfWeek;
     const week: string[] = [];
     for (let i = 0; i < 6; i++) { // Mon - Sat (excluding Sun)
-      const day = new Date(startOfWeek);
-      day.setDate(startOfWeek.getDate() + i);
-      week.push(day.toISOString().slice(0, 10));
+      week.push(getOffsetDateIST(diff + i, centerDateStr));
     }
     return week;
   }
@@ -98,6 +95,12 @@ export default function CalendarClient({
     });
   }
 
+  const curParts = currentDate.split("-").map(Number);
+  const curY = curParts[0] ?? 1970;
+  const curM = curParts[1] ?? 1;
+  const curD = curParts[2] ?? 1;
+  const displayDateObj = new Date(Date.UTC(curY, curM - 1, curD, 12, 0, 0));
+
   return (
     <div className="space-y-6">
       {/* Calendar Top Controls */}
@@ -114,7 +117,7 @@ export default function CalendarClient({
             </button>
             <button
               type="button"
-              onClick={() => setCurrentDate(new Date().toISOString().slice(0, 10))}
+              onClick={() => setCurrentDate(getTodayIST())}
               className="px-3 py-1 text-xs font-semibold text-slate-700 hover:text-slate-900"
             >
               Today
@@ -130,7 +133,7 @@ export default function CalendarClient({
           </div>
 
           <div className="text-sm font-bold text-slate-900">
-            {new Date(currentDate).toLocaleDateString("en-IN", {
+            {displayDateObj.toLocaleDateString("en-IN", {
               weekday: "short",
               day: "numeric",
               month: "short",

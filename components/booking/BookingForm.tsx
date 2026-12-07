@@ -22,6 +22,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -31,6 +32,8 @@ import Badge from "@/components/ui/Badge";
 import { createBooking, getAvailableSlots, getActiveServices } from "@/app/actions/booking";
 import type { TimeSlot } from "@/lib/booking/availability";
 import { Phone, MessageCircle, Clock, Calendar, CheckCircle2, AlertCircle, Copy, Check } from "lucide-react";
+import { getTodayIST, isSunday } from "@/lib/utils/date";
+import { useToast } from "@/components/ui/Toast";
 
 export interface ServiceItem {
   id: string;
@@ -90,11 +93,19 @@ function formatDateDisplay(dateStr: string, locale: string = "en"): string {
 export default function BookingForm({ initialServices = [], locale = "en" }: BookingFormProps) {
   const t = useTranslations("booking");
   const isMalayalam = locale === "ml";
+  const searchParams = useSearchParams();
+  const requestedServiceId = searchParams.get("service");
+  const { showToast } = useToast();
 
   // Services State
   const [services, setServices] = useState<ServiceItem[]>(initialServices);
   const [isLoadingServices, setIsLoadingServices] = useState<boolean>(initialServices.length === 0);
-  const [serviceId, setServiceId] = useState<string>(initialServices[0]?.id || "");
+  const [serviceId, setServiceId] = useState<string>(() => {
+    if (requestedServiceId && initialServices.some((s) => s.id === requestedServiceId)) {
+      return requestedServiceId;
+    }
+    return initialServices[0]?.id || "";
+  });
 
   // Form Field State
   const [preferredDate, setPreferredDate] = useState<string>("");
@@ -118,17 +129,17 @@ export default function BookingForm({ initialServices = [], locale = "en" }: Boo
   const [bookingSuccess, setBookingSuccess] = useState<BookingSuccessState | null>(null);
   const [copiedReference, setCopiedReference] = useState<boolean>(false);
 
-  // Minimum date: tomorrow in local YYYY-MM-DD
-  const today = new Date();
-  const todayIso = today.toISOString().split("T")[0];
+  // Minimum date: today in IST (Asia/Kolkata)
+  const todayIso = getTodayIST();
 
   // Fetch active services if not passed initially
   useEffect(() => {
     if (initialServices.length > 0) {
       setServices(initialServices);
-      const first = initialServices[0];
-      if (!serviceId && first) {
-        setServiceId(first.id);
+      if (requestedServiceId && initialServices.some((s) => s.id === requestedServiceId)) {
+        setServiceId(requestedServiceId);
+      } else if (!serviceId && initialServices[0]) {
+        setServiceId(initialServices[0].id);
       }
       setIsLoadingServices(false);
       return;
@@ -142,7 +153,10 @@ export default function BookingForm({ initialServices = [], locale = "en" }: Boo
         if (isMounted) {
           if (res.success && res.services.length > 0) {
             setServices(res.services);
-            const first = res.services[0];
+            const matched = requestedServiceId
+              ? res.services.find((s) => s.id === requestedServiceId)
+              : undefined;
+            const first = matched || res.services[0];
             if (first) {
               setServiceId(first.id);
             }
@@ -159,7 +173,7 @@ export default function BookingForm({ initialServices = [], locale = "en" }: Boo
     return () => {
       isMounted = false;
     };
-  }, [initialServices, locale, serviceId]);
+  }, [initialServices, locale, requestedServiceId, serviceId]);
 
   // Load slots when date changes
   const loadSlots = useCallback(async (date: string) => {
@@ -171,12 +185,7 @@ export default function BookingForm({ initialServices = [], locale = "en" }: Boo
     }
 
     // Check Sunday client-side
-    const parts = date.split("-").map(Number);
-    const y = parts[0] ?? 1970;
-    const m = parts[1] ?? 1;
-    const d = parts[2] ?? 1;
-    const dayOfWeek = new Date(y, m - 1, d).getDay();
-    if (dayOfWeek === 0) {
+    if (isSunday(date)) {
       setIsSundayClosed(true);
       setSlots([]);
       setPreferredTime("");
@@ -231,11 +240,25 @@ export default function BookingForm({ initialServices = [], locale = "en" }: Boo
     }
   };
 
-  const handleCopyReference = (refCode: string) => {
-    if (navigator?.clipboard) {
-      navigator.clipboard.writeText(refCode);
-      setCopiedReference(true);
-      setTimeout(() => setCopiedReference(false), 2500);
+  const handleCopyReference = async (refCode: string) => {
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(refCode);
+        setCopiedReference(true);
+        showToast({
+          title: t("copied"),
+          description: refCode,
+          variant: "success",
+          duration: 2400,
+        });
+        setTimeout(() => setCopiedReference(false), 2500);
+      }
+    } catch {
+      showToast({
+        title: "Copy unavailable",
+        description: refCode,
+        variant: "info",
+      });
     }
   };
 
@@ -304,6 +327,12 @@ export default function BookingForm({ initialServices = [], locale = "en" }: Boo
           patientName,
           phone: patientPhone,
         });
+        showToast({
+          title: t("successTitle"),
+          description: `${t("referenceCode")}: ${result.referenceCode}`,
+          variant: "success",
+          duration: 4500,
+        });
       } else {
         const errorMsg =
           result.error?.toLowerCase().includes("reserved") ||
@@ -312,6 +341,12 @@ export default function BookingForm({ initialServices = [], locale = "en" }: Boo
             : result.error || t("errors.genericError");
 
         setSubmitError(errorMsg);
+        showToast({
+          title: t("noticeTitle"),
+          description: errorMsg,
+          variant: "error",
+          duration: 4000,
+        });
         if (result.fieldErrors) {
           setFieldErrors(result.fieldErrors);
         }
@@ -490,15 +525,37 @@ export default function BookingForm({ initialServices = [], locale = "en" }: Boo
   }
 
   const availableSlotsCount = slots.filter((s) => s.available).length;
+  const hasScheduleStep = Boolean(serviceId && preferredDate && preferredTime);
+  const hasDetailsStep = Boolean(patientName.trim().length >= 2 && patientPhone.trim().length >= 7);
+  const progressPercent = hasDetailsStep && hasScheduleStep ? 90 : hasScheduleStep ? 60 : 25;
 
   return (
-    <Card className="mx-auto max-w-xl shadow-md border-brand-charcoal/10 bg-white p-6 sm:p-8">
+    <Card className="mx-auto max-w-xl border-brand-charcoal/10 bg-white p-6 shadow-md sm:p-8">
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle>{t("formTitle")}</CardTitle>
           <Badge variant="gold">{t("clinicBranch")}</Badge>
         </div>
         <CardDescription>{t("formDescription")}</CardDescription>
+
+        {/* Booking Progress Bar */}
+        <div className="mt-4 pt-2" aria-label={isMalayalam ? "ബുക്കിംഗ് ഘട്ടങ്ങൾ" : "Booking progress"}>
+          <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-brand-charcoal/60">
+            <span className={hasScheduleStep ? "text-status-confirmed" : "text-brand-gold"}>
+              1. {isMalayalam ? "ചികിത്സയും സമയവും" : "Service & Slot"}
+            </span>
+            <span className={hasDetailsStep ? "text-status-confirmed" : hasScheduleStep ? "text-brand-gold" : ""}>
+              2. {isMalayalam ? "വിവരങ്ങൾ" : "Patient Details"}
+            </span>
+            <span>3. {isMalayalam ? "സ്ഥിരീകരണം" : "Confirm"}</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-brand-ivory">
+            <div
+              className="h-full rounded-full bg-brand-gold transition-all duration-500 ease-out"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+        </div>
       </CardHeader>
 
       {/* Global Form Submission Error */}

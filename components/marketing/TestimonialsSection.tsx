@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { MessageSquareQuote } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import { defaultLocale } from "@/lib/i18n";
+import Reveal from "@/components/ui/Reveal";
 
 interface TestimonialDbRow {
   id: string;
@@ -59,10 +60,10 @@ export default async function TestimonialsSection({
       : undefined;
 
   return (
-    <section aria-labelledby="testimonials-heading" className="bg-white py-16 sm:py-24 border-t border-brand-charcoal/10">
+    <section aria-labelledby="testimonials-heading" className="border-t border-brand-charcoal/10 bg-white py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-2xl text-center mb-12">
-          <div className="inline-flex items-center gap-2 rounded-full border border-brand-charcoal/10 bg-brand-linen px-3.5 py-1 text-xs font-semibold tracking-wider uppercase text-brand-gold">
+        <Reveal variant="fade-up" className="mx-auto mb-12 max-w-2xl text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-brand-charcoal/10 bg-brand-linen px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-brand-gold">
             <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" />
             {t("badge")}
           </div>
@@ -72,10 +73,12 @@ export default async function TestimonialsSection({
           <p className="mt-4 text-base leading-relaxed text-brand-charcoal/70">
             {t("description")}
           </p>
-        </div>
+        </Reveal>
 
         {/* Connected, accessible interactive carousel */}
-        <TestimonialCarousel testimonials={mappedTestimonials} />
+        <Reveal variant="fade-up" delay={100}>
+          <TestimonialCarousel testimonials={mappedTestimonials} />
+        </Reveal>
       </div>
     </section>
   );

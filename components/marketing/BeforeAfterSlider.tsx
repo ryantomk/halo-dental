@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { MoveHorizontal } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface BeforeAfterSliderProps {
   beforeImage?: string;
@@ -32,7 +33,7 @@ export default function BeforeAfterSlider({
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
-    const percent = Math.max(5, Math.min(95, (x / rect.width) * 100));
+    const percent = Math.max(2, Math.min(98, (x / rect.width) * 100));
     setSliderPosition(percent);
   }, []);
 
@@ -60,7 +61,7 @@ export default function BeforeAfterSlider({
     if (isDragging) {
       window.addEventListener("mousemove", handleMouseMove);
       window.addEventListener("mouseup", handleMouseUp);
-      window.addEventListener("touchmove", handleTouchMove);
+      window.addEventListener("touchmove", handleTouchMove, { passive: true });
       window.addEventListener("touchend", handleMouseUp);
     }
     return () => {
@@ -76,8 +77,14 @@ export default function BeforeAfterSlider({
       <div
         ref={containerRef}
         className={`relative overflow-hidden rounded-2xl border border-brand-charcoal/15 shadow-xl ${aspectRatioClass}`}
-        onMouseDown={() => setIsDragging(true)}
-        onTouchStart={() => setIsDragging(true)}
+        onMouseDown={(e) => {
+          setIsDragging(true);
+          handleMove(e.clientX);
+        }}
+        onTouchStart={(e) => {
+          setIsDragging(true);
+          if (e.touches[0]) handleMove(e.touches[0].clientX);
+        }}
       >
         {/* After Image (Background layer) */}
         <div className="absolute inset-0 h-full w-full">
@@ -97,7 +104,10 @@ export default function BeforeAfterSlider({
 
         {/* Before Image (Clipped overlay layer) */}
         <div
-          className="absolute inset-0 h-full w-full overflow-hidden"
+          className={cn(
+            "absolute inset-0 h-full w-full overflow-hidden",
+            !isDragging && "transition-[clip-path] duration-200 ease-out"
+          )}
           style={{ clipPath: `inset(0 ${100 - sliderPosition}% 0 0)` }}
         >
           <Image
@@ -109,17 +119,25 @@ export default function BeforeAfterSlider({
             className="object-cover"
             priority={false}
           />
-          <span className="absolute bottom-4 left-4 rounded-md bg-brand-midnight/90 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-white backdrop-blur-sm shadow-sm">
+          <span className="absolute bottom-4 left-4 rounded-md bg-brand-midnight/90 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-white shadow-sm backdrop-blur-sm">
             {t("before")}
           </span>
         </div>
 
         {/* Divider bar */}
         <div
-          className="absolute inset-y-0 w-1 bg-white shadow-2xl transition-opacity pointer-events-none"
+          className={cn(
+            "pointer-events-none absolute inset-y-0 w-1 bg-white shadow-2xl",
+            !isDragging && "transition-[left] duration-200 ease-out"
+          )}
           style={{ left: `${sliderPosition}%` }}
         >
-          <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-brand-gold text-brand-charcoal shadow-lg border-2 border-white">
+          <div
+            className={cn(
+              "absolute top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-brand-gold text-brand-charcoal shadow-lg transition-transform",
+              isDragging && "scale-110"
+            )}
+          >
             <MoveHorizontal className="h-5 w-5" aria-hidden="true" />
           </div>
         </div>
@@ -129,14 +147,40 @@ export default function BeforeAfterSlider({
           type="range"
           min="0"
           max="100"
-          value={sliderPosition}
+          value={Math.round(sliderPosition)}
           onChange={(e) => setSliderPosition(Number(e.target.value))}
           aria-label={t("sliderAria")}
-          className="absolute inset-0 h-full w-full opacity-0 cursor-ew-resize focus-visible:opacity-10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-gold"
+          className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0 focus-visible:opacity-10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-gold"
         />
       </div>
 
-      <p className="mt-3 text-center text-xs text-brand-charcoal/60">
+      {/* Quick comparison preset pills */}
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        {[
+          { label: t("before"), pos: 95 },
+          { label: "50 / 50", pos: 50 },
+          { label: t("after"), pos: 5 },
+        ].map((preset) => {
+          const isCurrent = Math.abs(sliderPosition - preset.pos) < 4;
+          return (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => setSliderPosition(preset.pos)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold",
+                isCurrent
+                  ? "border-brand-gold bg-brand-gold text-brand-charcoal font-semibold shadow-sm"
+                  : "border-brand-charcoal/15 bg-white text-brand-charcoal/75 hover:border-brand-gold/60 hover:text-brand-charcoal"
+              )}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="mt-2.5 text-center text-xs text-brand-charcoal/60">
         {t("sliderInstruction")}
       </p>
     </div>

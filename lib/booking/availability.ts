@@ -19,6 +19,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateTimeSlots, type TimeSlot } from "./slots";
+import { isSunday } from "@/lib/utils/date";
 export { generateTimeSlots, type TimeSlot };
 
 export interface AvailabilityBlock {
@@ -104,13 +105,8 @@ export async function checkSlotAvailable(
   doctorId?: string | null,
   excludeAppointmentId?: string | null
 ): Promise<boolean> {
-  // Check if clinic is open on this day (Sunday = 0)
-  const parts = date.split("-").map(Number);
-  const year = parts[0] ?? 1970;
-  const month = parts[1] ?? 1;
-  const day = parts[2] ?? 1;
-  const dayOfWeek = new Date(year, month - 1, day).getDay();
-  if (dayOfWeek === 0) {
+  // Check if clinic is open on this day (Sunday = closed)
+  if (isSunday(date)) {
     return false;
   }
 
@@ -142,7 +138,8 @@ export async function checkSlotAvailable(
       .neq("status", "cancelled");
 
     if (doctorId) {
-      query = query.eq("doctor_id", doctorId);
+      // An appointment assigned to this doctor OR an unassigned appointment in the clinic blocks the slot
+      query = query.or(`doctor_id.eq.${doctorId},doctor_id.is.null`);
     }
 
     if (excludeAppointmentId) {
@@ -179,13 +176,8 @@ export async function getDailySlotAvailability(
 ): Promise<TimeSlot[]> {
   const allSlots = generateTimeSlots();
 
-  // Check if clinic is open on this day (Sunday = 0)
-  const parts = date.split("-").map(Number);
-  const year = parts[0] ?? 1970;
-  const month = parts[1] ?? 1;
-  const day = parts[2] ?? 1;
-  const dayOfWeek = new Date(year, month - 1, day).getDay();
-  if (dayOfWeek === 0) {
+  // Check if clinic is open on this day (Sunday = closed)
+  if (isSunday(date)) {
     return allSlots.map((time) => ({
       time,
       available: false,
@@ -208,7 +200,8 @@ export async function getDailySlotAvailability(
       .neq("status", "cancelled");
 
     if (doctorId) {
-      query = query.eq("doctor_id", doctorId);
+      // An appointment assigned to this doctor OR an unassigned appointment in the clinic blocks the slot
+      query = query.or(`doctor_id.eq.${doctorId},doctor_id.is.null`);
     }
 
     if (excludeAppointmentId) {

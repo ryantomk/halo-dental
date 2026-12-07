@@ -1,6 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+
+function safeRevalidatePath(path: string) {
+  try {
+    revalidatePath(path);
+  } catch {
+    // Graceful fallback when invoked outside Next.js request context (e.g. testing)
+  }
+}
 import { redirect } from "next/navigation";
 import { createClient as createServerSupabase } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -324,14 +332,16 @@ export async function createAdminAppointmentAction(rawInput: AdminAppointmentInp
       patient_notes: patientNotes || null,
       reference_code: referenceCode,
     })
-    .select("id, reference_code")
+    .select("id, reference_code, created_at")
     .single();
 
   if (error || !newAppt) {
     console.error("[createAdminAppointmentAction] Error:", error);
+    if (error.code === "23505" || error.code === "23P01" || error.code === "23514") {
+      return { success: false, error: error.message || "This appointment slot is not available. Please choose another time." };
+    }
     return { success: false, error: "Failed to create appointment in database." };
   }
-
   await logAdminAction({
     staffUserId: session.staffUser.id,
     action: "appointment.create_manual",
@@ -346,10 +356,12 @@ export async function createAdminAppointmentAction(rawInput: AdminAppointmentInp
     },
   });
 
-  revalidatePath("/admin");
-  revalidatePath("/admin/bookings");
-  revalidatePath("/admin/calendar");
-  revalidatePath("/admin/availability");
+  safeRevalidatePath("/admin");
+  safeRevalidatePath("/admin/bookings");
+  safeRevalidatePath("/admin/calendar");
+  safeRevalidatePath("/admin/availability");
+  safeRevalidatePath("/booking");
+  safeRevalidatePath("/ml/booking");
   return { success: true, referenceCode, appointmentId: newAppt.id };
 }
 
@@ -364,7 +376,7 @@ export async function updateAppointmentStatusAction(
   // Fetch current appointment
   const { data: currentAppt, error: fetchErr } = await adminClient
     .from("appointments")
-    .select("status")
+    .select("id, status, appointment_date, appointment_time, doctor_id")
     .eq("id", appointmentId)
     .maybeSingle();
 
@@ -408,6 +420,25 @@ export async function updateAppointmentStatusAction(
     };
   }
 
+  // If reactivating a cancelled or no-show appointment, verify that the slot was not given away
+  if (
+    (currentAppt.status === "cancelled" || currentAppt.status === "no_show") &&
+    (status === "confirmed" || status === "pending")
+  ) {
+    const isAvailable = await checkSlotAvailable(
+      currentAppt.appointment_date,
+      currentAppt.appointment_time,
+      currentAppt.doctor_id || null,
+      appointmentId
+    );
+    if (!isAvailable) {
+      return {
+        success: false,
+        error: `Cannot reinstate this appointment because the slot (${currentAppt.appointment_date} at ${currentAppt.appointment_time.slice(0, 5)}) has already been reserved or blocked. Please reschedule the appointment instead.`,
+      };
+    }
+  }
+
   const updatePayload: {
     status: "pending" | "confirmed" | "completed" | "cancelled" | "no_show";
     updated_at: string;
@@ -428,6 +459,9 @@ export async function updateAppointmentStatusAction(
 
   if (error) {
     console.error("[updateAppointmentStatusAction] Error:", error);
+    if (error.code === "23505" || error.code === "23P01" || error.code === "23514") {
+      return { success: false, error: error.message || "Cannot change appointment status because this time slot is no longer available." };
+    }
     return { success: false, error: "Failed to update appointment status." };
   }
 
@@ -439,10 +473,12 @@ export async function updateAppointmentStatusAction(
     details: { newStatus: status, adminNotes },
   });
 
-  revalidatePath("/admin");
-  revalidatePath("/admin/bookings");
-  revalidatePath("/admin/calendar");
-  revalidatePath("/admin/availability");
+  safeRevalidatePath("/admin");
+  safeRevalidatePath("/admin/bookings");
+  safeRevalidatePath("/admin/calendar");
+  safeRevalidatePath("/admin/availability");
+  safeRevalidatePath("/booking");
+  safeRevalidatePath("/ml/booking");
   return { success: true };
 }
 
@@ -500,6 +536,9 @@ export async function rescheduleAppointmentAction(rawInput: RescheduleAppointmen
 
   if (error) {
     console.error("[rescheduleAppointmentAction] Error:", error);
+    if (error.code === "23505" || error.code === "23P01" || error.code === "23514") {
+      return { success: false, error: error.message || "This appointment slot is not available. Please choose another time." };
+    }
     return { success: false, error: "Failed to reschedule appointment." };
   }
 
@@ -517,10 +556,12 @@ export async function rescheduleAppointmentAction(rawInput: RescheduleAppointmen
     },
   });
 
-  revalidatePath("/admin");
-  revalidatePath("/admin/bookings");
-  revalidatePath("/admin/calendar");
-  revalidatePath("/admin/availability");
+  safeRevalidatePath("/admin");
+  safeRevalidatePath("/admin/bookings");
+  safeRevalidatePath("/admin/calendar");
+  safeRevalidatePath("/admin/availability");
+  safeRevalidatePath("/booking");
+  safeRevalidatePath("/ml/booking");
   return { success: true };
 }
 
@@ -602,10 +643,11 @@ export async function createAvailabilityBlockAction(rawInput: AvailabilityBlockI
     details: { blockDate, startTime, endTime, reason, doctorId },
   });
 
-  revalidatePath("/admin/availability");
-  revalidatePath("/admin/calendar");
-  revalidatePath("/booking");
-  revalidatePath("/ml/booking");
+  safeRevalidatePath("/admin");
+  safeRevalidatePath("/admin/availability");
+  safeRevalidatePath("/admin/calendar");
+  safeRevalidatePath("/booking");
+  safeRevalidatePath("/ml/booking");
   return { success: true, blockId: newBlock.id };
 }
 
@@ -646,10 +688,11 @@ export async function deleteAvailabilityBlockAction(blockId: string) {
     entityId: blockId,
   });
 
-  revalidatePath("/admin/availability");
-  revalidatePath("/admin/calendar");
-  revalidatePath("/booking");
-  revalidatePath("/ml/booking");
+  safeRevalidatePath("/admin");
+  safeRevalidatePath("/admin/availability");
+  safeRevalidatePath("/admin/calendar");
+  safeRevalidatePath("/booking");
+  safeRevalidatePath("/ml/booking");
   return { success: true };
 }
 

@@ -2,11 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { setRequestLocale } from "next-intl/server";
 import {
-  ChevronDown,
   HelpCircle,
   MessageCircle,
   Phone,
-  Sparkles,
 } from "lucide-react";
 import { defaultLocale } from "@/lib/i18n";
 import {
@@ -14,6 +12,9 @@ import {
   generateBreadcrumbJsonLd,
   generateFaqJsonLd,
 } from "@/lib/seo";
+import HeroAmbient from "@/components/marketing/HeroAmbient";
+import Reveal from "@/components/ui/Reveal";
+import FaqDirectoryClient, { type FaqCategoryGroup } from "@/components/marketing/FaqDirectoryClient";
 
 export async function generateMetadata({
   params,
@@ -137,78 +138,55 @@ export default function FAQPage({
   const breadcrumbJsonLd = generateBreadcrumbJsonLd(breadcrumbs);
   const faqJsonLd = generateFaqJsonLd(allFlatFaqs);
 
+  const faqGroups: FaqCategoryGroup[] = FAQS.map((category) => ({
+    category: isMl ? category.category_ml : category.category,
+    items: category.items.map((item) => ({
+      question: isMl ? item.question_ml : item.question,
+      answer: isMl ? item.answer_ml : item.answer,
+    })),
+  }));
+
   return (
-    <main className="bg-brand-linen min-h-screen">
+    <main className="min-h-screen bg-brand-linen">
       {/* Hero */}
-      <section className="bg-brand-midnight text-white py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden bg-brand-midnight py-16 text-white sm:py-20">
+        <HeroAmbient />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <nav aria-label="Breadcrumb">
             <ol className="flex items-center gap-2 text-sm text-white/60">
               <li>
-                <Link href={prefix || "/"} className="hover:text-white transition-colors">
+                <Link href={prefix || "/"} className="transition-colors hover:text-white">
                   {isMl ? "ഹോം" : "Home"}
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
-              <li aria-current="page" className="text-white font-medium">
+              <li aria-current="page" className="font-medium text-white">
                 {isMl ? "പതിവുചോദ്യങ്ങൾ" : "FAQ"}
               </li>
             </ol>
           </nav>
 
-          <div className="mt-8 max-w-3xl">
+          <Reveal variant="fade-up" className="mt-8 max-w-3xl">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-gold/30 bg-brand-gold/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-brand-gold">
               <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
               {isMl ? "സംശയങ്ങളും ഉത്തരങ്ങളും" : "Answers & Clarifications"}
             </span>
-            <h1 className="mt-4 font-display text-3xl font-medium sm:text-5xl text-white">
+            <h1 className="mt-4 font-display text-3xl font-medium text-white sm:text-5xl">
               {isMl ? "പതിവായി ചോദിക്കുന്ന ചോദ്യങ്ങൾ" : "Frequently Asked Questions"}
             </h1>
-            <p className="mt-5 text-base sm:text-lg leading-relaxed text-white/80">
+            <p className="mt-5 text-base leading-relaxed text-white/80 sm:text-lg">
               {isMl
                 ? "ദന്തചികിത്സകൾ, അപ്പോയിന്റ്മെന്റുകൾ, സുരക്ഷാ മാനദണ്ഡങ്ങൾ എന്നിവയെക്കുറിച്ച് പൊതുവായി ഉണ്ടാകുന്ന സംശയങ്ങൾക്കുള്ള വ്യക്തമായ വിശദീകരണങ്ങൾ."
                 : "Clear, transparent answers about our clinical treatments, appointment booking, sterilization protocols, and recovery expectations."}
             </p>
-          </div>
+          </Reveal>
         </div>
       </section>
 
-      {/* Accordion Sections */}
+      {/* Interactive Search & Accordion Sections */}
       <section className="py-16 sm:py-20">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-12">
-          {FAQS.map((category) => {
-            const catTitle = isMl ? category.category_ml : category.category;
-
-            return (
-              <div key={category.category}>
-                <h2 className="font-display text-2xl font-semibold text-brand-charcoal mb-6 border-b border-brand-charcoal/10 pb-3">
-                  {catTitle}
-                </h2>
-
-                <div className="divide-y divide-brand-charcoal/10 rounded-2xl border border-brand-charcoal/10 bg-white shadow-sm overflow-hidden">
-                  {category.items.map((item) => {
-                    const q = isMl ? item.question_ml : item.question;
-                    const a = isMl ? item.answer_ml : item.answer;
-
-                    return (
-                      <details key={item.question} className="group p-2">
-                        <summary className="flex w-full cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left font-medium text-brand-charcoal transition-colors hover:text-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold sm:px-6">
-                          <span className="text-[15px] sm:text-base font-semibold">{q}</span>
-                          <ChevronDown
-                            className="h-5 w-5 flex-shrink-0 text-brand-gold transition-transform duration-300 group-open:rotate-180"
-                            aria-hidden="true"
-                          />
-                        </summary>
-                        <p className="px-5 pb-5 pt-1 text-sm sm:text-[15px] leading-relaxed text-brand-charcoal/75 sm:px-6">
-                          {a}
-                        </p>
-                      </details>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+          <FaqDirectoryClient groups={faqGroups} locale={locale} />
         </div>
       </section>
 

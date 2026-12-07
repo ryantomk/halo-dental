@@ -20,6 +20,7 @@
  */
 
 import { z } from "zod";
+import { getTodayIST, isSunday } from "@/lib/utils/date";
 
 export const CLINIC_OPENING_TIME = "09:00";
 export const CLINIC_CLOSING_TIME = "20:00";
@@ -40,23 +41,10 @@ export const bookingSchema = z.object({
     .string()
     .regex(dateRegex, { message: "Date must be in YYYY-MM-DD format." })
     .refine((val) => {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const parts = val.split("-").map(Number);
-      const year = parts[0] ?? 1970;
-      const month = parts[1] ?? 1;
-      const day = parts[2] ?? 1;
-      const inputDate = new Date(year, month - 1, day);
-      return !isNaN(inputDate.getTime()) && inputDate >= today;
+      return val >= getTodayIST();
     }, { message: "Appointment date cannot be in the past." })
     .refine((val) => {
-      const parts = val.split("-").map(Number);
-      const year = parts[0] ?? 1970;
-      const month = parts[1] ?? 1;
-      const day = parts[2] ?? 1;
-      const inputDate = new Date(year, month - 1, day);
-      // Clinic closed on Sundays (day 0)
-      return inputDate.getDay() !== 0;
+      return !isSunday(val);
     }, { message: "The clinic is closed on Sundays. Please select Monday to Saturday." }),
 
   preferredTime: z

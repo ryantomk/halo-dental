@@ -7,6 +7,8 @@ import { ArrowRight, Calendar, CheckCircle2, MessageCircle, Phone, ShieldCheck, 
 import { createClient } from "@supabase/supabase-js";
 import { defaultLocale } from "@/lib/i18n";
 import { constructMetadata, generateBreadcrumbJsonLd, generateServiceJsonLd } from "@/lib/seo";
+import HeroAmbient from "@/components/marketing/HeroAmbient";
+import Reveal from "@/components/ui/Reveal";
 
 export const dynamicParams = true;
 export const revalidate = 60;
@@ -147,8 +149,9 @@ export default async function ServiceDetailPage({
   return (
     <main className="bg-brand-linen min-h-screen">
       {/* Hero */}
-      <section className="bg-brand-midnight text-white py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden bg-brand-midnight py-16 text-white sm:py-20">
+        <HeroAmbient />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <nav aria-label="Breadcrumb">
             <ol className="flex items-center gap-2 text-sm text-white/60">
               <li>
@@ -169,7 +172,7 @@ export default async function ServiceDetailPage({
             </ol>
           </nav>
 
-          <div className="mt-8 max-w-3xl">
+          <Reveal variant="fade-up" className="mt-8 max-w-3xl">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-gold/30 bg-brand-gold/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-brand-gold">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               {service.category || (isMl ? "ദന്തചികിത്സ" : "Dental Care")}
@@ -186,7 +189,7 @@ export default async function ServiceDetailPage({
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
                 href={`${prefix}/booking?service=${service.id}`}
-                className="inline-flex items-center gap-2 rounded-md bg-brand-gold px-5 py-2.5 text-sm font-semibold text-brand-charcoal hover:bg-brand-gold/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
+                className="btn-shimmer inline-flex items-center gap-2 rounded-md bg-brand-gold px-5 py-2.5 text-sm font-semibold text-brand-charcoal hover:bg-brand-gold/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
               >
                 <Calendar className="h-4 w-4" aria-hidden="true" />
                 {isMl ? "കൺസൾട്ടേഷൻ ബുക്ക് ചെയ്യുക" : "Book Consultation"}
@@ -208,7 +211,7 @@ export default async function ServiceDetailPage({
                 {isMl ? "വിളിക്കുക" : "Call Clinic"}
               </a>
             </div>
-          </div>
+          </Reveal>
         </div>
       </section>
 

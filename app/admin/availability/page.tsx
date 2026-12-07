@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import AvailabilityClient from "@/components/admin/AvailabilityClient";
 import type { AppointmentRecord } from "@/components/admin/BookingDetailModal";
 import type { AvailabilityBlock } from "@/lib/booking/availability";
+import { getTodayIST, getOffsetDateIST } from "@/lib/utils/date";
 
 export const metadata = {
   title: "Availability & Schedule | Halo Dental Staff Portal",
@@ -14,14 +15,11 @@ export default async function AdminAvailabilityPage() {
   await requireAdminSession();
   const adminClient = createAdminClient();
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodayIST();
+  const pastDateStr = getOffsetDateIST(-3, today);
+  const futureDateStr = getOffsetDateIST(30, today);
 
   // 1. Fetch appointments around today
-  const pastDate = new Date();
-  pastDate.setDate(pastDate.getDate() - 3);
-  const futureDate = new Date();
-  futureDate.setDate(futureDate.getDate() + 30);
-
   const { data: rawAppointments } = await adminClient
     .from("appointments")
     .select(
@@ -30,8 +28,8 @@ export default async function AdminAvailabilityPage() {
        service:services(id, name_en, name_ml, category),
        doctor:doctors(id, name, specialization)`
     )
-    .gte("appointment_date", pastDate.toISOString().slice(0, 10))
-    .lte("appointment_date", futureDate.toISOString().slice(0, 10))
+    .gte("appointment_date", pastDateStr)
+    .lte("appointment_date", futureDateStr)
     .neq("status", "cancelled");
 
   // 2. Fetch all availability blocks
@@ -55,6 +53,13 @@ export default async function AdminAvailabilityPage() {
       allBlocks = settingData.value as unknown as AvailabilityBlock[];
     }
   }
+
+  // Ensure blocks are strictly sorted chronologically
+  allBlocks.sort(
+    (a, b) =>
+      a.block_date.localeCompare(b.block_date) ||
+      a.start_time.localeCompare(b.start_time)
+  );
 
   // 3. Preload doctors
   const { data: doctors } = await adminClient
